@@ -13,7 +13,7 @@ Paths below are relative to `src/`.
 | `out/`, `build/` | Compiled output from IntelliJ and `build.sh`. Ignored by git. |
 | `.idea/`, `*.iml` | IntelliJ project files. There is no Gradle/Maven build; the project is built and run from IntelliJ. |
 
-Entry point: `com.game.Main.main`. Project JDK is 1.8, language level 7.
+Entry point: `com.game.Main.main`. Project JDK is 26 (set in `.idea/misc.xml`).
 
 To build and run without IntelliJ:
 
