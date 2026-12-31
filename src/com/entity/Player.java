@@ -12,12 +12,15 @@ import com.entity.tiles.Tile;
 import com.game.Main;
 import com.input.Handler;
 
+import com.gui.Camera;
 import com.gui.HUD;
+import com.input.MouseInput;
 
 
 public class Player extends GameObject {
 
     private Handler handler = new Handler();
+    private final Camera cam;
 
     public int phaseWalking = 0;
     public int phaseShoot = 0;
@@ -29,31 +32,36 @@ public class Player extends GameObject {
     public static boolean jumping = false;
     public static boolean shoot = false;
     public static boolean walking = true;
-    public static boolean triggerHeld = false;
+    // The two triggers. Either one fires, and the gun stops only when both are up.
+    public static boolean spaceHeld = false;
+    public static boolean mouseHeld = false;
     private static final int TAP_DELAY = 0;     // every fresh press or click fires at once
     private static final int HOLD_DELAY = 20;   // holding: 3 shots per second
+    private static final float BULLET_SPEED = 5;
     private int sinceShot = HOLD_DELAY;         // ticks since the last shot
-    private boolean aimed = false;              // true = mouse shot, false = keyboard shot
-    private float aimVelX, aimVelY;
+    private float aimX = 1, aimY = 0;           // unit vector from the player's centre towards the cursor
+    private int aimFacing = 0;                  // the side the cursor is on: 0 = left, 1 = right
 
     private float gravity = 0.1f;
     public static final float JUMP_SPEED = -7.5f;    // about 285 px, the height jumps had before y stopped being rounded
     private final float MAX_SPEED = 10;
 
 
-    public Player(float x, float y, int width, int height, Handler handler, ID id) {
+    public Player(float x, float y, int width, int height, Handler handler, Camera cam, ID id) {
         super(x, y, width, height, id);
         this.handler = handler;
+        this.cam = cam;
     }
 
 
     public void render(Graphics g) {
 
         if (shoot) {
-            if(facing == 0){
+            // Drawn from the aim, not from facing: A and D also write facing, on another thread.
+            if(aimFacing == 0){
                 g.drawImage(Main.PlayerShootL[phaseShoot].getBufferedImage(), (int) x, (int) y, null);
             }
-            if(facing == 1){
+            if(aimFacing == 1){
                 g.drawImage(Main.PlayerShootR[phaseShoot].getBufferedImage(), (int) x, (int) y, null);
 
             }
@@ -204,33 +212,54 @@ public class Player extends GameObject {
         jumping = false;               // a wall stops sideways movement only; rising and falling carry on
     }
 
-    public void pressTrigger() {                     // keyboard
-        aimed = false;
-        triggerHeld = true;
-        tryFire(TAP_DELAY);
+    /** A fresh press of Space or the left mouse button: fires at once. The caller sets its held flag first. */
+    public void pressTrigger() {
+        // Space pressed on the menu, pause or end screens must not put a bullet into the world.
+        if (Main.gameState != Main.STATE.Game) return;
+        shoot = true;
+        fire(TAP_DELAY);
     }
 
-    public void pressTrigger(float velX, float velY) {   // mouse
-        aimed = true;
-        aimVelX = velX;
-        aimVelY = velY;
-        triggerHeld = true;
-        tryFire(TAP_DELAY);
+    /**
+     * Points the gun at the cursor. Runs for every shot, so shots from a held trigger follow the
+     * cursor, and the player and the camera can move between shots without throwing the aim off.
+     */
+    private void takeAim() {
+        Point cursor = MouseInput.cursor();
+        float dx = 0, dy = 0;
+        if (cursor != null) {
+            // The cursor is in window coordinates; shift it by the camera to get world coordinates.
+            dx = cursor.x - (int) cam.getX() - (x + width / 2f);
+            dy = cursor.y - (int) cam.getY() - (y + height / 2f);
+        }
+        float distance = (float) Math.sqrt(dx * dx + dy * dy);
+        if (distance < 1) {
+            // No cursor yet, or it is on the player's centre: shoot straight ahead.
+            aimX = facing == 1 ? 1 : -1;
+            aimY = 0;
+        } else {
+            aimX = dx / distance;
+            aimY = dy / distance;
+            if (dx != 0) facing = dx > 0 ? 1 : 0;    // turn to face the cursor
+        }
+        aimFacing = facing;
     }
 
-    private synchronized void tryFire(int delay) {
+    // Synchronized because a press arrives on the AWT thread while the game thread fires held shots.
+    private synchronized void fire(int delay) {
+        takeAim();
         if (sinceShot < delay || !handler.canShoot()) return;
         sinceShot = 0;
-        float vx = aimed ? aimVelX : (facing == 1 ? 5 : -5);
-        float vy = aimed ? aimVelY : 0;
-        // Start the shot centred on the player, which is also where the mouse aim is measured from.
+        // Start the shot centred on the player, which is also where the aim is measured from.
         int bw = 20, bh = 15;
-        handler.addBullet(new Bullet(x + (width - bw) / 2f, y + (height - bh) / 2f, bw, bh, ID.Bullet, vx, vy, false));
+        handler.addBullet(new Bullet(x + (width - bw) / 2f, y + (height - bh) / 2f, bw, bh, ID.Bullet,
+                aimX * BULLET_SPEED, aimY * BULLET_SPEED, false));
     }
 
     public void tick() {
         sinceShot++;
-        if (triggerHeld) tryFire(HOLD_DELAY);
+        shoot = spaceHeld || mouseHeld;
+        if (shoot) fire(HOLD_DELAY);
         move();
         collision();
         handlePhases();

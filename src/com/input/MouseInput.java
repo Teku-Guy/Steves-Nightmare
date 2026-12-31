@@ -2,72 +2,56 @@ package com.input;/**
  * Created by APCS1 on 5/13/2016.
  */
 
-import com.entity.*;
-import com.gui.Camera;
+import com.entity.Player;
+import com.game.Main;
 
-
-import java.awt.*;
+import java.awt.Point;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.event.MouseListener;
 
-import static com.input.Handler.bullet;
-
+/**
+ * Remembers where the cursor is and holds the trigger while the left button is down.
+ * Register it as both a mouse listener and a mouse motion listener.
+ */
 public class MouseInput extends MouseAdapter {
 
-    private Handler handler;
+    // Written on the AWT thread, read by the game thread. Null until the cursor first moves over the game.
+    private static volatile Point cursor;
 
-    private Camera cam;
-
-    public MouseInput(Handler handler, Camera cam){
-        this.handler = handler;
-        this.cam = cam;
-
+    /**
+     * The last known cursor position in window coordinates, or null if the cursor has not been over
+     * the game yet. It stays in window coordinates because the camera scrolls under a cursor that is
+     * not moving; whoever aims with it converts to world coordinates at that moment.
+     */
+    public static Point cursor() {
+        return cursor;
     }
+
+    @Override
+    public void mouseMoved(MouseEvent e) {
+        cursor = e.getPoint();
+    }
+
+    @Override
+    public void mouseDragged(MouseEvent e) {      // AWT sends drags, not moves, while a button is down
+        cursor = e.getPoint();
+    }
+
+    @Override
     public void mousePressed(MouseEvent e) {
-        for (int i = 0; i < handler.object.size(); i++) {
-            if (handler.object.get(i).getId() == ID.Player) {
-                GameObject playerObj = handler.object.get(i);
-
-                // The mouse is in window coordinates; shift it by the camera to get world coordinates.
-                float mX = e.getX() - (int) cam.getX();
-                float mY = e.getY() - (int) cam.getY();
-                // Aim from the player's centre, which is where the bullet sprite appears.
-                float originX = playerObj.getX() + playerObj.getBounds().width / 2f;
-                float originY = playerObj.getY() + playerObj.getBounds().height / 2f;
-                double angle = Math.atan2(mX - originX, mY - originY);
-                double bulletVelocity = 5.0;
-                double xVelocity = (bulletVelocity) * Math.sin(angle);
-                double yVelocity = (bulletVelocity) * Math.cos(angle);
-
-                for (int j = 0; j < handler.object.size(); j++) {
-                    GameObject tempObject = handler.object.get(j);
-                    if (tempObject.getId() == ID.Player) {
-
-                        if (e.getButton() == MouseEvent.BUTTON1) {
-                            Player.facing = mX >= originX ? 1 : 0;   // turn to face the click
-                            Player.still = true;
-                            Player.shoot = true;
-                            ((Player) tempObject).pressTrigger((float) xVelocity, (float) yVelocity);
-                        }
-                        if (e.getButton() == e.BUTTON3) {
-                            //special = true;
-                        }
-                    }
-                }
-            }
+        cursor = e.getPoint();
+        // Clicks on the menu, pause, help and end screens belong to their buttons, not to the gun.
+        if (Main.gameState != Main.STATE.Game) return;
+        if (e.getButton() == MouseEvent.BUTTON1) {
+            Player.mouseHeld = true;
+            Main.player.pressTrigger();
         }
     }
 
+    @Override
     public void mouseReleased(MouseEvent e) {
-        if (e.getButton() == e.BUTTON1) {
-            Player.triggerHeld = false;
-            Player.shoot = false;
+        if (e.getButton() == MouseEvent.BUTTON1) {
+            Player.mouseHeld = false;
         }
-        if (e.getButton() == e.BUTTON3) {
-            //special = false;
-
-        }
-
     }
 }

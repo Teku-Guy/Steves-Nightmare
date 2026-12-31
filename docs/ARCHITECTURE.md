@@ -45,8 +45,8 @@ flowchart LR
         T[tick 60/s] --> R[render, uncapped]
     end
     H[(Handler<br/>static lists:<br/>object, tile, bullet)]
-    K -->|set velocity, add bullets| H
-    M -->|add bullets| H
+    K -->|set velocity, pull the trigger| H
+    M -->|cursor position, pull the trigger| H
     MN -->|change Main.gameState| T
     T -->|tick objects + bullets| H
     R -->|draw objects, bullets, tiles| H
@@ -56,7 +56,7 @@ Three ideas explain most of the code:
 
 1. **`Main` is a `Canvas` that runs its own thread.** It owns the loop, the state machine, and every loaded sprite as a `public static` field (`Main.Grass`, `Main.PlayerWalkL`, ...). Entities draw themselves by reading those statics.
 2. **`Handler` is a global world container.** Its three lists (`object`, `tile`, `bullet`) are `static`, so every `Handler` instance sees the same world. They are `CopyOnWriteArrayList`s because input arrives on the AWT thread while the game thread is iterating.
-3. **Global mutable state is the communication channel.** `Main.player`, `Main.gameState`, `HUD.HEALTH`, `Handler.killCount/points/levelCount`, and most of `Player`'s flags (`facing`, `jump`, `jumping`, `shoot`, `still`, `walking`) are static and written from several classes.
+3. **Global mutable state is the communication channel.** `Main.player`, `Main.gameState`, `HUD.HEALTH`, `Handler.killCount/points/levelCount`, and most of `Player`'s flags (`facing`, `jump`, `jumping`, `shoot`, `still`, `walking`, `spaceHeld`, `mouseHeld`) are static and written from several classes.
 
 ## Startup sequence
 
@@ -154,10 +154,9 @@ All three characters use the same hand-rolled scheme, copy-pasted per class:
 
 ### Shooting
 
-Two paths create bullets:
+Space (`KeyInput`) and the left mouse button (`MouseInput`) are the same trigger. A fresh press calls `Player.pressTrigger()`, which fires at once; while either is held (`Player.spaceHeld`, `Player.mouseHeld`), `Player.tick` fires again every 20 ticks. Nothing fires outside `STATE.Game`.
 
-- **Space** (`KeyInput`): a horizontal bullet at ±5 px/tick in the facing direction.
-- **Left click** (`MouseInput`): a bullet aimed from the player toward the mouse position at speed 5.
+Every shot is aimed at the cursor when it is fired. `MouseInput` is registered as a mouse listener and a mouse motion listener and keeps the cursor's last position in window coordinates. `Player.takeAim()` shifts that by the camera to get world coordinates and aims from the player's centre at 5 px/tick, so a held trigger follows the cursor and the player can move between shots. It also turns the player to face the cursor. If the cursor has not been over the window yet, or sits on the player's centre, the shot goes straight ahead in the facing direction.
 
 Bullets move in a straight line with no gravity. Each bullet's `tick` removes any bullet touching any tile. Zombies and the boss check for bullet overlap in their own `collision()`.
 

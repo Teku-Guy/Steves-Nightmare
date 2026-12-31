@@ -32,6 +32,7 @@ File references are relative to `src/com/`.
 | B19 | Dead and broken unused code — **fixed** | Low | Probed |
 | B20 | Repository hygiene — **fixed**, except the size of `.git` history | Low | Checked |
 | B21 | Enemies cannot route to the player (ledge camping, floating) — **fixed** | Medium | Probed |
+| B22 | Shots do not follow the cursor: Space fires flat, a held click keeps its first angle — **fixed** | Medium | Probed |
 
 ---
 
@@ -276,6 +277,8 @@ Left as it was: after walking off a ledge the player can still start one jump in
 
 ### B16 — Input edge cases
 
+**Status: one item fixed on 2026-12-30 (uncommitted), with B22.** Clicking a menu button no longer fires a bullet, and neither does Space on a menu screen. The other items are open.
+
 `input/KeyInput.java`
 
 - Releasing A or D always sets `velX = 0` (`:141`, `:147`), so if you press the opposite direction before letting go of the first, the player stops.
@@ -401,6 +404,29 @@ Boss limits: the 15 positions where it still does nothing are places a 192 px bo
 - Zombies know nothing about the level layout.
 
 **Plan as decided (now built, see above):** build a graph of platforms when a level loads (nodes are stretches of floor a 64×64 zombie can walk along; one-way links are walk-off and jump moves, found by simulating a zombie through `collideWithTiles()`), then run one breadth-first search backwards from the player's platform whenever the player changes platform, so each zombie only looks up its next move. Remove the wall hop and the vanishing sideways speed. Give zombies a bigger jump in place of wall climbing (owner's decision): a simulated sweep found every platform on all three levels connected at `-6.7` and above and not at `-6.5`; `-7.0` (about 248 px, 4.6 tiles) leaves some margin and is still below the player's `-7.5`. The boss stays reactive inside its arena.
+
+### B22 — Shots do not follow the cursor
+
+**Status: fixed on 2026-12-30 (uncommitted).** Owner's decision: straight shots aimed at the cursor at the moment each one is fired, not homing bullets.
+
+- `MouseInput` is now also a mouse motion listener and remembers the cursor's last position in window coordinates (moves, drags and presses). It no longer works out any angles.
+- `Player.takeAim()` runs for every shot, the first and each held repeat. It converts the cursor to world coordinates with the camera as it is at that moment and aims from the player's centre at speed 5. `Player` is given the camera for this.
+- Space and the left button are the same trigger: `Player.pressTrigger()` has one form, and `spaceHeld` and `mouseHeld` replace `triggerHeld`. Firing stops when both are up.
+- The player turns to face the cursor while firing. The shooting sprite is drawn from the aim, so A and D cannot flip it mid-burst.
+- With no cursor position yet (it has not been over the window), or with the cursor on the player's centre, the shot goes straight ahead as Space used to.
+- Neither input writes `Player.still` any more. The shooting sprite is drawn whenever `shoot` is set, and letting go of the trigger while walking used to freeze the walk animation.
+- Firing is ignored outside `STATE.Game` (see B16).
+
+Checked by starting the real game and sending it key and mouse events through its own listeners, twice, 40 checks each: seven cursor directions for Space and for click, at the spawn point and with the player moved to world x = 2000, all within 0.06 of the expected velocity (for example `(3.54, -3.54)` for 45° up and right, `(-4.96, -0.66)` for a shallow shot left); held Space and held click, cursor moved from right of the player to above: next shot `(0, -5)`; both held then Space released: still firing; both released: no more shots; click and Space on the pause, title and Game Over screens: no bullet. Not played by hand.
+
+Left as it was: each fresh press fires at once, so pressing Space and clicking on the same tick fires two shots. The bullet sprite is not rotated to match its direction.
+
+Before the fix:
+
+- Space (`input/KeyInput.java`) fired a horizontal shot in the facing direction and ignored the mouse.
+- A click (`input/MouseInput.java`) worked out the direction once, in `mousePressed`, and `Player` kept it for every shot while the button stayed down, so moving the cursor or the player did not change where the shots went.
+- Only a mouse listener was registered, so the game did not know where the cursor was between clicks.
+- Releasing either Space or the button stopped the fire even if the other was still down.
 
 ---
 

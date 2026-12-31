@@ -75,8 +75,7 @@ public class KeyInput extends KeyAdapter {
 
                 if (key == KeyEvent.VK_SPACE) {
                     if (!keyDown[4]) {                       // a real press, not an OS key repeat
-                        Player.still = false;
-                        Player.shoot = true;
+                        Player.spaceHeld = true;
                         ((Player) tempObject).pressTrigger();
                     }
                     keyDown[4] = true;
@@ -118,9 +117,7 @@ public class KeyInput extends KeyAdapter {
                 }
                 if(key == KeyEvent.VK_SPACE){
                     keyDown[4] = false;
-                    Player.triggerHeld = false;
-                    Player.shoot = false;
-                    Player.still = true;
+                    Player.spaceHeld = false;
                 }
                 if(key == KeyEvent.VK_S) {
                     keyDown[1] = false;

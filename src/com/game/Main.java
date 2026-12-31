@@ -121,13 +121,15 @@ public class Main extends Canvas implements Runnable {
         keys = new KeyInput(handler);
         this.addKeyListener(keys);
         this.addMouseListener(menu);
-        this.addMouseListener(new MouseInput(handler, cam));
+        MouseInput mouse = new MouseInput();
+        this.addMouseListener(mouse);
+        this.addMouseMotionListener(mouse);      // moves and drags: the cursor is where shots are aimed
 
 
         window = new Window("2D Shooter", this);
 
         hud = new HUD(-17, -32);
-        player = new Player(0, 0, 64, 64, handler, ID.Player);
+        player = new Player(0, 0, 64, 64, handler, cam, ID.Player);
         handler.addObject(player);
         // The first wave is spawned in run(), once the level it stands on has been loaded.
         //handler.addObject(new Zombie(300, 100, 32, 32, false, handler, ID.Zombie));
@@ -377,7 +379,8 @@ public class Main extends Canvas implements Runnable {
         enemyCount = 10;
         bossFight = false;
         HUD.HEALTH = 100;
-        Player.triggerHeld = false;
+        Player.spaceHeld = false;
+        Player.mouseHeld = false;
         Player.shoot = false;
         Player.jumping = false;
         Player.walking = false;
