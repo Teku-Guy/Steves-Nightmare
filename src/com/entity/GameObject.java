@@ -73,7 +73,6 @@ public abstract class  GameObject {
             if (tile.getId() != ID.Tile) continue;
             if (!overlaps((int) x, (int) y, width, height, tile)) continue;   // most tiles are nowhere near
             Rectangle t = tile.getBounds();
-            onTileTouch();
 
             Rectangle r = getBounds();
             if (new Rectangle(r.x + INSET / 2, r.y + r.height - PROBE, r.width - INSET, PROBE).intersects(t)) {
@@ -102,8 +101,7 @@ public abstract class  GameObject {
         }
     }
 
-    /** Called for every solid tile the object overlaps, before it is pushed out. */
-    protected void onTileTouch() {}
+    /** Called after the object has been pushed out of a tile, once for each side that hit. */
     protected void onFloor() {}
     protected void onCeiling() {}
     /** @param onRight true when the wall is on the object's right-hand side */

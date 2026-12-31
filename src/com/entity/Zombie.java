@@ -31,11 +31,12 @@ public class Zombie extends Enemy {
     private void collision() {
         for (int i = 0; i < Handler.bullet.size(); i++) {
             Bullet tempBullet = Handler.bullet.get(i);
+            if (tempBullet instanceof BulletBoss) continue;   // the boss's shots are for the player only
             if (getBounds().intersects(tempBullet.getBounds())) {
                 handler.clearBullet(tempBullet);
                 isDead = true;
                 handler.kill(this);
-                //System.out.println("Dead");
+                return;                // one bullet, one kill: the rest fly on
             }
         }
     }

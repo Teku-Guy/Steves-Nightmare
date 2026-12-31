@@ -189,8 +189,8 @@ public class Player extends GameObject {
     }
 
     @Override
-    protected void onTileTouch() {
-        jump = 1;                      // touching any solid tile allows a jump
+    protected void onFloor() {
+        jump = 1;                      // only landing on top of a tile allows a jump; walls and ceilings do not
     }
 
     @Override
@@ -201,8 +201,7 @@ public class Player extends GameObject {
 
     @Override
     protected void onWall(boolean onRight) {
-        if (onRight) velY = 0;         // unchanged from before: right-hand walls stop a fall (B15)
-        jumping = false;
+        jumping = false;               // a wall stops sideways movement only; rising and falling carry on
     }
 
     public void pressTrigger() {                     // keyboard

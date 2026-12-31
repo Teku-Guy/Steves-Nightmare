@@ -25,9 +25,9 @@ File references are relative to `src/com/`.
 | B12 | Zombie standing exactly on the player becomes `NaN` — **fixed** | Low | Probed |
 | B13 | Game thread starts before the constructor finishes | Low | Read |
 | B14 | Render loop is uncapped; animation speed depends on frame rate — **fixed** | Medium | Probed |
-| B15 | Player can jump off walls and stalls on right-hand walls — **deferred** | Low | Read |
+| B15 | Player can jump off walls and stalls on right-hand walls — **fixed** | Low | Probed |
 | B16 | Input edge cases (key release, Esc, clicks in menus) | Low | Read |
-| B17 | Boss bullets kill zombies and score for the player | Low | Probed |
+| B17 | Boss bullets kill zombies and score for the player — **fixed** | Low | Probed |
 | B18 | Smaller logic slips — **fixed** | Low | Probed |
 | B19 | Dead and broken unused code — **fixed** | Low | Probed |
 | B20 | Repository hygiene — **fixed**, except the size of `.git` history | Low | Checked |
@@ -255,7 +255,17 @@ On the next line, the "still" check compares `y` against the player's **X** (`y 
 
 ### B15 — Player can jump off walls and stalls on right-hand walls
 
-**Status: open, deferred on 2026-12-30.** To be fixed later, after the enemy pathfinding work (B21). It was kept as it was on purpose when collision moved into `GameObject` (B7/B8). The line references below are stale: the two behaviours now live in `Player.onTileTouch()` (`jump = 1` on any tile contact) and `Player.onWall(onRight)` (`velY = 0` on a right-hand wall).
+**Status: fixed on 2026-12-30 (uncommitted).** It had been deferred until the enemy pathfinding work (B21) was done. `Player` now sets `jump = 1` in `onFloor()`, so only landing on top of a tile allows a jump, and `Player.onWall()` no longer zeroes `velY`. The `onTileTouch()` hook in `GameObject` had no other user and is removed. Enemies do not use any of this, so the zombie and boss maps are unaffected.
+
+Both behaviours were worse than the report below says. Probe on a flat floor with a wall on each side, sending W on every tick as a held key does, before → after:
+
+- W held while pushing into a wall: climbed the whole 692 px wall on either side → one 285 px jump, the same as on open floor.
+- One jump while pushing into the right-hand wall: peak 7.5 px → 285 px (the left-hand wall was already 285 px).
+- Falling 592 px while pushing into the right-hand wall: never landed in 2000 ticks, the player hung in the air → 110 ticks, the same as in open air and against the left-hand wall.
+
+Still true after the fix: jumping again after landing works, and a standing player stays on the same pixel for 300 ticks. Not played by hand.
+
+Left as it was: after walking off a ledge the player can still start one jump in mid-air, because `jump` is only cleared by jumping or by hitting a ceiling. That was not part of this report.
 
 `entity/Player.java:201,227`
 
@@ -277,6 +287,8 @@ On the next line, the "still" check compares `y` against the player's **X** (`y 
 - The Help screen only mentions WASD and mouse; Space (shoot), Esc (pause), and Q (quit) are undocumented.
 
 ### B17 — Boss bullets kill zombies and score for the player
+
+**Status: fixed on 2026-12-30 (uncommitted).** `Zombie.collision()` skips `BulletBoss` and returns as soon as the zombie is killed, so one bullet is used up per kill and the others fly on. Probe, one zombie with bullets placed on it, before → after: one boss bullet: zombie dead, 1 kill, 100 points → zombie alive, no kill, bullet still flying; three player bullets: 2 kills, 200 points → 1 kill, 100 points, two bullets left; five player bullets: 3 kills, 300 points → 1 kill, 100 points, four bullets left. One and two player bullets gave 1 kill before and after. Not played by hand. The description below is the original report.
 
 `entity/Zombie.java:75-84`
 
