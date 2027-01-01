@@ -57,9 +57,17 @@ public abstract class  GameObject {
         return false;
     }
 
-    /** Keeps the object inside the level vertically, without rounding its position. */
+    /**
+     * Keeps the object inside the level, without rounding its position. The level's sides act as
+     * walls and its top as a ceiling, whether or not the map has tiles drawn there.
+     */
     protected void clampToLevel() {
-        y = Main.clamp(y, 0, Handler.levelHeight - height);
+        x = Main.clamp(x, 0, Handler.levelWidth - width);
+        if (y < 0) {
+            y = 0;
+            if (velY < 0) velY = 0;    // or a jump would hang at the top until its upward speed ran out
+        }
+        if (y > Handler.levelHeight - height) y = Handler.levelHeight - height;
     }
 
     /**

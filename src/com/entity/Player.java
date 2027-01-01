@@ -28,10 +28,16 @@ public class Player extends GameObject {
 
     private int counter = 0;
     public static boolean still = true;
-    public static int jump = 0;
     public static boolean jumping = false;
     public static boolean shoot = false;
     public static boolean walking = true;
+    // What the keyboard asks for. KeyInput writes these on the AWT thread and tick() acts on them,
+    // so nothing moves while the game is paused and no key changes a speed in the middle of a tick.
+    public static volatile int moveDir = 0;               // -1 = A, 1 = D, 0 = neither; the newer one when both are down
+    public static volatile boolean jumpHeld = false;      // W is down
+    public static volatile boolean jumpPressed = false;   // W went down since the last tick
+    private static final float WALK_SPEED = 3;
+
     // The two triggers. Either one fires, and the gun stops only when both are up.
     public static boolean spaceHeld = false;
     public static boolean mouseHeld = false;
@@ -198,12 +204,11 @@ public class Player extends GameObject {
 
     @Override
     protected void onFloor() {
-        jump = 1;                      // only landing on top of a tile allows a jump; walls and ceilings do not
+        jumping = false;               // landed: the jump is over, whether or not W is still down
     }
 
     @Override
     protected void onCeiling() {
-        jump = 0;
         jumping = false;
     }
 
@@ -256,9 +261,31 @@ public class Player extends GameObject {
                 aimX * BULLET_SPEED, aimY * BULLET_SPEED, false));
     }
 
+    /** Turns the keys that are down into this tick's walking speed and jump. */
+    private void readKeys() {
+        int dir = moveDir;
+        velX = dir * WALK_SPEED;
+        walking = dir != 0;
+        still = !walking;
+        if (walking) facing = dir > 0 ? 1 : 0;
+
+        if (jumpPressed) {
+            jumpPressed = false;
+            if (onGround()) {              // only off something solid, not in mid-air after walking off a ledge
+                velY = JUMP_SPEED;
+                jumping = true;
+            }
+        }
+        if (!jumpHeld) {
+            if (velY < 0) velY = 0;        // letting go of W on the way up cuts the jump short; a fall is left alone
+            jumping = false;
+        }
+    }
+
     public void tick() {
         sinceShot++;
         shoot = spaceHeld || mouseHeld;
+        readKeys();
         if (shoot) fire(HOLD_DELAY);
         move();
         collision();

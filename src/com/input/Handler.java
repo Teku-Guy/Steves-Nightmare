@@ -30,6 +30,8 @@ public class Handler {
     private static final int BOSS_START_GAP = 400;   // px between the boss and the player when the fight starts
     /** Bottom edge of the lowest tile in the loaded level, in pixels. */
     public static int levelHeight = 16 * 54;
+    /** Right edge of the rightmost tile in the loaded level, in pixels. Levels start at x = 0. */
+    public static int levelWidth = 43 * 51;
 
     /** Game ticks since the program started; animations that have no tick of their own read this. */
     public static int ticks = 0;
@@ -261,12 +263,14 @@ public class Handler {
         }
 
         // The images are larger than the maps drawn in them, so measure the tiles, not the image.
-        int bottom = 0;
+        int bottom = 0, right = 0;
         for (int i = tilesBefore; i < tile.size(); i++) {
             Tile t = tile.get(i);
             bottom = Math.max(bottom, t.getY() + t.height);
+            right = Math.max(right, t.getX() + t.width);
         }
         if (bottom > 0) levelHeight = bottom;
+        if (right > 0) levelWidth = right;
 
         nav = NavGraph.build(new Zombie(0, 0, 64, 64, this, ID.Zombie));   // a test zombie, never added to the game
         bossNav = null;                            // built when a boss appears

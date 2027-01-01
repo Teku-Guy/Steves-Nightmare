@@ -45,7 +45,7 @@ flowchart LR
         T[tick 60/s] --> R[render, uncapped]
     end
     H[(Handler<br/>static lists:<br/>object, tile, bullet)]
-    K -->|set velocity, pull the trigger| H
+    K -->|keys held, pull the trigger| H
     M -->|cursor position, pull the trigger| H
     MN -->|change Main.gameState| T
     T -->|tick objects + bullets| H
@@ -56,7 +56,7 @@ Three ideas explain most of the code:
 
 1. **`Main` is a `Canvas` that runs its own thread.** It owns the loop, the state machine, and every loaded sprite as a `public static` field (`Main.Grass`, `Main.PlayerWalkL`, ...). Entities draw themselves by reading those statics.
 2. **`Handler` is a global world container.** Its three lists (`object`, `tile`, `bullet`) are `static`, so every `Handler` instance sees the same world. They are `CopyOnWriteArrayList`s because input arrives on the AWT thread while the game thread is iterating.
-3. **Global mutable state is the communication channel.** `Main.player`, `Main.gameState`, `HUD.HEALTH`, `Handler.killCount/points/levelCount`, and most of `Player`'s flags (`facing`, `jump`, `jumping`, `shoot`, `still`, `walking`, `spaceHeld`, `mouseHeld`) are static and written from several classes.
+3. **Global mutable state is the communication channel.** `Main.player`, `Main.gameState`, `HUD.HEALTH`, `Handler.killCount/points/levelCount`, and most of `Player`'s flags (`facing`, `jumping`, `shoot`, `still`, `walking`, `moveDir`, `jumpHeld`, `jumpPressed`, `spaceHeld`, `mouseHeld`) are static and written from several classes.
 
 ## Startup sequence
 
@@ -147,8 +147,8 @@ All three characters use the same hand-rolled scheme, copy-pasted per class:
 
 ### Player
 
-- Movement comes from `KeyInput` writing velocities directly: A/D set `velX = ∓3`, W sets `velY = -7` if `Player.jump == 1`, S nudges downward.
-- `Player.jump` is the "may jump" flag. It is set to 1 whenever the player touches any solid tile and cleared when a jump starts or the head hits a ceiling.
+- `KeyInput` only records what is held: `Player.moveDir` (-1 for A, 1 for D, the newer one when both are down), `Player.jumpHeld`, and `Player.jumpPressed` when W goes down during play. `Player.readKeys()` turns that into movement once per tick: `velX = moveDir * 3`, and a jump (`velY = -7.5`) if W went down and `onGround()` is true. Letting go of W on the way up sets `velY = 0`; it does nothing to a fall. S does nothing.
+- `GameObject.clampToLevel()` keeps the player and the enemies inside the level: `x` between 0 and `Handler.levelWidth`, `y` between 0 and `Handler.levelHeight`. The sides act as walls and the top as a ceiling even where the map has no tiles.
 - Damage is applied in `Player.collision()`: 0.5 per tick per overlapping zombie, 0.25 per tick in lava, 25 per boss bullet. A health pack restores health to 100 and is removed.
 - Health itself lives in `HUD.HEALTH` (static float, 0–100).
 
@@ -192,6 +192,6 @@ So a full run is 3 levels × 3 waves, needing 10, 11, 12, ... 18 kills per wave.
 ## Threading model
 
 - **Game thread**: `tick` and `render`.
-- **AWT event thread**: `KeyInput`, `MouseInput`, and `Menu.mouseReleased`. These mutate player velocity, static player flags, `Main.gameState`, and the `Handler` lists directly.
+- **AWT event thread**: `KeyInput`, `MouseInput`, and `Menu.mouseReleased`. These write static player flags and `Main.gameState`, and a fresh trigger press adds a bullet to the `Handler` list. Key events no longer write the player's velocity.
 
 There is no locking. The `CopyOnWriteArrayList`s prevent `ConcurrentModificationException`; everything else relies on the writes being simple field assignments.

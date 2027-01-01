@@ -33,6 +33,8 @@ File references are relative to `src/com/`.
 | B20 | Repository hygiene — **fixed**, except the size of `.git` history | Low | Checked |
 | B21 | Enemies cannot route to the player (ledge camping, floating) — **fixed** | Medium | Probed |
 | B22 | Shots do not follow the cursor: Space fires flat, a held click keeps its first angle — **fixed** | Medium | Probed |
+| B23 | On level 3 the player can walk off the left of the map and never get back — **fixed** | High | Probed |
+| B24 | Jump and walk input: mid-air jump after a ledge, hover, slow-fall, stuck jump sprite, keys act while paused — **fixed** | Medium | Probed |
 
 ---
 
@@ -277,7 +279,7 @@ Left as it was: after walking off a ledge the player can still start one jump in
 
 ### B16 — Input edge cases
 
-**Status: one item fixed on 2026-12-30 (uncommitted), with B22.** Clicking a menu button no longer fires a bullet, and neither does Space on a menu screen. The other items are open.
+**Status: three items fixed.** On 2026-12-30, with B22: clicking a menu button no longer fires a bullet, and neither does Space on a menu screen. On 2026-12-31, with B24: releasing A or D no longer stops the player while the other is held, and releasing W no longer cancels a fall. The quit exit code and the Help text are open.
 
 `input/KeyInput.java`
 
@@ -427,6 +429,50 @@ Before the fix:
 - A click (`input/MouseInput.java`) worked out the direction once, in `mousePressed`, and `Player` kept it for every shot while the button stayed down, so moving the cursor or the player did not change where the shots went.
 - Only a mouse listener was registered, so the game did not know where the cursor was between clicks.
 - Releasing either Space or the button stopped the fire even if the other was still down.
+
+### B23 — The player can leave level 3 and not return
+
+**Status: fixed on 2026-12-31 (uncommitted).** `GameObject.clampToLevel()` now also keeps `x` between 0 and `Handler.levelWidth` (the right edge of the rightmost tile, measured in `LoadImageLevel` next to `levelHeight`), and stops upward speed at the top of the level. It applies to the player and to enemies, since they share it.
+
+Probe, before → after: level 3, A held for 600 ticks from the spawn ledge: player at (-1698, 800), outside the map → at (0, 206), still on the ledge, and D walks back in. Jump from the level 3 spawn ledge: held at y = 0 for 41 ticks → 2 ticks. Levels 1 and 2 are closed boxes and behave as before.
+
+Enemy routes on level 3 were rebuilt with the same change. The zombie map went from 93 links to 90 and the boss map from 40 to 36: the seven missing links are all jumps from the top platforms that only worked by hanging against the top of the world. Which platforms can reach which is unchanged: zombies 961 of 961 platform pairs, boss 231 of 361 (the same 15 of 19 platforms as before). Levels 1 and 2 are identical.
+
+Before the fix:
+
+`entity/GameObject.java` (`clampToLevel`), `res/level3.png`
+
+- Level 3 has no wall on the left above the spawn ledge (rows 0 to 4) and no ceiling. Levels 1 and 2 have both.
+- `clampToLevel` limited `y` only, so the player could walk left off the ledge, fall outside the map to the bottom of the world, and stay there: the wall's top is at y = 270 and a jump from the bottom reaches y = 515. Probe: after 3000 more ticks of D and W the player was still at x = -64.
+- At the top, `y` was held at 0 while the jump's upward speed ran out, so the player hung there.
+
+### B24 — Jump and walk input
+
+**Status: fixed on 2026-12-31 (uncommitted).** `KeyInput` no longer moves the player. It records what is held (`Player.moveDir`, `Player.jumpHeld`) and that W went down (`Player.jumpPressed`, only in `STATE.Game`), and `Player.readKeys()` acts on that once per tick. `Player.jump`, the "may jump" flag, is gone: a jump starts only if `onGround()` is true on that tick. `Handler` is no longer passed to `KeyInput`.
+
+Probe (headless, real `Player`, `KeyInput` and level 1 tiles), before → after:
+
+- Walk off the spawn ledge and press W while falling: full jump (`velY = -7.5`) → no jump. W on the last step of the ledge (x = 144) still jumps; one step past it (x = 147) does not.
+- Fall to the platform below, tapping W ten times a second: 1142 ticks → 61, the same as not tapping. (The 1142 was measured after a short hop off the ledge, a 77-tick fall untouched.)
+- The same fall holding S: 206 ticks → 61. S ten ticks into a jump: `velY` -6.5 → 1.0 before, jump carries on now. S no longer does anything.
+- D held, A pressed and released: `velX` 0 → 3. D and A held, D released: 0 → -3.
+- W held through a whole jump and released after landing: `Player.jumping` stayed true, drawing the jump sprite while walking → false on landing, walk animation plays.
+- On the pause screen, W and D pressed: `velY = -7.5`, `velX = 3` → no change. After Resume with both still held the player walks, because D is down, and does not jump until W's next key repeat.
+
+Unchanged, checked: walking speed 3 px a tick, full jump height 285 px, and letting go of W on the way up still cuts the jump short. A W key repeat that arrives while the player stands on the ground starts a jump, so holding W still jumps again on landing. The shooting probe from B22 still passes. Not played by hand.
+
+One thing that is stricter than before: there is no grace period at a ledge. The feet stop counting as on the ground 7 px before the tile's visible edge, so W pressed a step late does nothing.
+
+Before the fix:
+
+`input/KeyInput.java`, `entity/Player.java`
+
+- `Player.jump` was set on landing and cleared only by jumping or hitting a ceiling, so it was still set after walking off a ledge.
+- Releasing W in the air set `velY = 0` whichever way the player was moving (also listed under B16).
+- Pressing S set `velY = 1`, and the OS key repeat did it again about 30 times a second.
+- Releasing A or D set `velX = 0` without looking at the other key (also listed under B16).
+- `Player.jumping` was cleared by a wall, a ceiling or a W release in the air, but not by landing.
+- Key presses wrote velocities straight into the player in every game state.
 
 ---
 

@@ -118,7 +118,7 @@ public class Main extends Canvas implements Runnable {
         cam = new Camera(0, 0);
         menu = new Menu(this, handler, hud);
 
-        keys = new KeyInput(handler);
+        keys = new KeyInput();
         this.addKeyListener(keys);
         this.addMouseListener(menu);
         MouseInput mouse = new MouseInput();
@@ -385,8 +385,10 @@ public class Main extends Canvas implements Runnable {
         Player.jumping = false;
         Player.walking = false;
         Player.still = true;
-        Player.jump = 0;
-        // Key releases are ignored while the player is dead, so forget any keys held at death.
+        // Start with no keys down. One that is still held comes back with its next key repeat.
+        Player.moveDir = 0;
+        Player.jumpHeld = false;
+        Player.jumpPressed = false;
         java.util.Arrays.fill(keys.keyDown, false);
 
         changeLevel();                     // reloads level 1 tiles, resets waveCount, moves the player to the spawn
