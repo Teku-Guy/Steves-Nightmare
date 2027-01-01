@@ -1,6 +1,7 @@
-package com.gui;/**
+/**
  * Created by Gustavo_Muratalla on 5/26/16.
- */
+ **/
+package com.gui;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
